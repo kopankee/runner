@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Endless Runner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #000;
+    touch-action: none;
+}
+canvas {
+    display: block;
+}
+#score {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: white;
+    font-family: Arial, sans-serif;
+    font-size: 20px;
+}
+</style>
+</head>
+<body>
+
+<div id="score">Score: 0</div>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const lanes = [-100, 0, 100];
+let currentLane = 1;
+
+let player = {
+    x: canvas.width / 2,
+    y: canvas.height - 180,
+    width: 50,
+    height: 80,
+    vy: 0,
+    jumping: false,
+    sliding: false
+};
+
+let obstacles = [];
+let speed = 6;
+let score = 0;
+let gravity = 1.2;
+
+function spawnObstacle() {
+    const lane = Math.floor(Math.random() * 3);
+    obstacles.push({
+        lane,
+        y: -100,
+        width: 60,
+        height: 80
+    });
+}
+
+setInterval(spawnObstacle, 1500);
+
+function update() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Road
+    ctx.fillStyle = "#222";
+    ctx.fillRect(canvas.width/2 - 200, 0, 400, canvas.height);
+
+    // Lane lines
+    ctx.strokeStyle = "#555";
+    ctx.lineWidth = 4;
+    lanes.forEach(l => {
+        ctx.beginPath();
+        ctx.moveTo(canvas.width/2 + l, 0);
+        ctx.lineTo(canvas.width/2 + l, canvas.height);
+        ctx.stroke();
+    });
+
+    // Player physics
+    player.vy += gravity;
+    player.y += player.vy;
+
+    if (player.y >= canvas.height - 180) {
+        player.y = canvas.height - 180;
+        player.vy = 0;
+        player.jumping = false;
+    }
+
+    // Player draw
+    ctx.fillStyle = "#00ffcc";
+    ctx.fillRect(
+        canvas.width/2 + lanes[currentLane] - player.width/2,
+        player.y,
+        player.width,
+        player.sliding ? 40 : player.height
+    );
+
+    // Obstacles
+    obstacles.forEach((o, i) => {
+        o.y += speed;
+
+        ctx.fillStyle = "red";
+        ctx.fillRect(
+            canvas.width/2 + lanes[o.lane] - o.width/2,
+            o.y,
+            o.width,
+            o.height
+        );
+
+        // Collision
+        const px = canvas.width/2 + lanes[currentLane] - player.width/2;
+        if (
+            o.y + o.height > player.y &&
+            o.y < player.y + player.height &&
+            canvas.width/2 + lanes[o.lane] - o.width/2 < px + player.width &&
+            canvas.width/2 + lanes[o.lane] + o.width/2 > px
+        ) {
+            alert("Game Over! Score: " + score);
+            location.reload();
+        }
+
+        if (o.y > canvas.height) {
+            obstacles.splice(i, 1);
+            score++;
+            document.getElementById("score").innerText = "Score: " + score;
+        }
+    });
+
+    speed += 0.0005;
+    requestAnimationFrame(update);
+}
+
+update();
+
+// Touch controls
+let startX = 0;
+let startY = 0;
+
+window.addEventListener("touchstart", e => {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+});
+
+window.addEventListener("touchend", e => {
+    let dx = e.changedTouches[0].clientX - startX;
+    let dy = e.changedTouches[0].clientY - startY;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx > 50 && currentLane < 2) currentLane++;
+        if (dx < -50 && currentLane > 0) currentLane--;
+    } else {
+        if (dy < -50 && !player.jumping) {
+            player.vy = -20;
+            player.jumping = true;
+        }
+        if (dy > 50) {
+            player.sliding = true;
+            setTimeout(() => player.sliding = false, 500);
+        }
+    }
+});
+</script>
+
+</body>
+</html>
